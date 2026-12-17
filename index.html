@@ -1,852 +1,286 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#f3efe7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d0f16" media="(prefers-color-scheme: dark)">
-<title>Ledger — Calorie Tracker</title>
-
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Calories">
+<title>Calories</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
-
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* ============================================================
-   DESIGN TOKENS
-   ============================================================ */
-:root{
-  --paper:#f3efe7;
-  --card:#fbf9f4;
-  --ink:#1c1a14;
-  --ink-soft:#6b6557;
-  --hair:#e4ddcf;
-  --accent:#4a5d4e;
-  --accent-soft:#dfe6df;
-  --over:#a8503c;
-  --over-soft:#f0dcd4;
-  --radius:18px;
-  --radius-sm:12px;
-  --tap:48px;
-  --pad:20px;
-  --shadow:0 1px 2px rgba(40,34,20,.04), 0 8px 24px rgba(40,34,20,.05);
-  --serif:'Fraunces', ui-serif, Georgia, 'Times New Roman', serif;
-  --sans:-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
-}
-
-/* Dark mode — system preference unless user has pinned light */
-@media (prefers-color-scheme: dark){
-  html:not([data-theme="light"]){
-    --paper:#0d0f16;
-    --card:#141722;
-    --ink:#e4e8f5;
-    --ink-soft:#7880a0;
-    --hair:#232742;
-    --accent:#60cfa8;
-    --accent-soft:#192d28;
-    --over:#f07878;
-    --over-soft:#2e1618;
-    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.5);
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #000;
+    color: #fff;
+    font-family: "Courier Prime", "Courier New", Courier, monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 24px calc(32px + env(safe-area-inset-bottom));
+    -webkit-tap-highlight-color: transparent;
   }
-}
-/* User-forced dark mode */
-html[data-theme="dark"]{
-  --paper:#0d0f16;
-  --card:#141722;
-  --ink:#e4e8f5;
-  --ink-soft:#7880a0;
-  --hair:#232742;
-  --accent:#60cfa8;
-  --accent-soft:#192d28;
-  --over:#f07878;
-  --over-soft:#2e1618;
-  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.5);
-}
+  main { width: 100%; max-width: 380px; display: flex; flex-direction: column; flex: 1; }
+  #date { font-size: 18px; letter-spacing: 0.02em; }
+  #left { font-size: 64px; font-weight: 700; margin-top: 40px; line-height: 1; }
+  #left.over { text-decoration: underline; text-underline-offset: 8px; }
+  .label { font-size: 16px; margin-top: 10px; color: #bbb; }
+  #budget { font-size: 14px; margin-top: 4px; color: #777; }
 
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-html,body{margin:0;padding:0;}
-body{
-  background:var(--paper);
-  color:var(--ink);
-  font-family:var(--sans);
-  font-size:16px;
-  line-height:1.45;
-  -webkit-font-smoothing:antialiased;
-  -webkit-overflow-scrolling:touch;
-  overscroll-behavior-y:contain;
-  padding-bottom:env(safe-area-inset-bottom);
-}
-button,input,textarea{font-family:inherit;font-size:inherit;color:inherit;}
-button{cursor:pointer;border:none;background:none;}
+  #entries { list-style: none; }
+  .bottom { flex: 1; min-height: 0; overflow-y: auto; }
+  #entries li {
+    position: relative; overflow: hidden; border-bottom: 1px solid #222;
+  }
+  #entries .behind {
+    position: absolute; inset: 0; display: flex; justify-content: flex-end; align-items: center;
+    padding-right: 12px; font-size: 16px; color: #fff; background: #222;
+  }
+  #entries .row {
+    position: relative; display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 0; font-size: 18px; background: #000;
+    touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  }
+  #entries .row.snap { transition: transform 0.2s ease; }
+  #entries button {
+    background: none; border: none; color: #666; font: inherit; font-size: 20px;
+    padding: 0 4px; cursor: pointer;
+  }
 
-/* ---------- STICKY TOP BAR ---------- */
-.topbar{
-  position:sticky; top:0; z-index:50;
-  background:color-mix(in srgb, var(--paper) 88%, transparent);
-  backdrop-filter:saturate(140%) blur(14px);
-  -webkit-backdrop-filter:saturate(140%) blur(14px);
-  border-bottom:1px solid var(--hair);
-  padding:calc(env(safe-area-inset-top) + 14px) var(--pad) 16px;
-}
-.topbar-row{display:flex; align-items:center; gap:18px;}
+  .spacer { height: 6vh; }
+  .controls { display: flex; justify-content: center; padding: 24px 0; }
 
-.ring{flex:0 0 auto; width:84px; height:84px; position:relative;}
-.ring svg{transform:rotate(-90deg); display:block;}
-.ring-track{stroke:var(--hair);}
-.ring-fill{
-  stroke:var(--accent);
-  stroke-linecap:round;
-  transition:stroke-dashoffset .5s cubic-bezier(.4,.0,.2,1), stroke .3s ease;
-}
-.ring.over .ring-fill{stroke:var(--over);}
-.ring-center{
-  position:absolute; inset:0; display:flex; flex-direction:column;
-  align-items:center; justify-content:center; text-align:center;
-}
-.ring-center .num{font-family:var(--serif); font-weight:600; font-size:19px; line-height:1; letter-spacing:-.02em;}
-.ring-center .lbl{font-size:9px; text-transform:uppercase; letter-spacing:.12em; color:var(--ink-soft); margin-top:3px;}
-
-.topbar-stat{flex:1; min-width:0;}
-.topbar-stat .eyebrow{font-size:11px; text-transform:uppercase; letter-spacing:.14em; color:var(--ink-soft);}
-.topbar-stat .big{
-  font-family:var(--serif); font-weight:600; letter-spacing:-.02em;
-  font-size:34px; line-height:1.05; margin:2px 0;
-  font-variant-numeric:tabular-nums;
-}
-.topbar-stat .sub{font-size:13px; color:var(--ink-soft);}
-.topbar-stat .sub b{color:var(--ink); font-weight:600;}
-.topbar-stat.is-over .big{color:var(--over);}
-
-/* Theme toggle button */
-.theme-btn{
-  flex:0 0 auto; width:40px; height:40px; border-radius:50%;
-  display:flex; align-items:center; justify-content:center;
-  background:var(--accent-soft); color:var(--accent);
-  font-size:17px; line-height:1;
-  transition:transform .15s ease, background .2s ease, color .2s ease;
-  align-self:flex-start; margin-top:4px;
-}
-.theme-btn:active{transform:scale(.88);}
-
-/* ---------- LAYOUT ---------- */
-main{padding:var(--pad); max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:24px;}
-.section-head{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:12px;}
-.section-head h2{
-  font-family:var(--serif); font-weight:500; font-size:15px;
-  text-transform:uppercase; letter-spacing:.1em; margin:0; color:var(--ink-soft);
-}
-.section-head .meta{font-size:13px; color:var(--ink-soft); font-variant-numeric:tabular-nums;}
-
-.card{background:var(--card); border:1px solid var(--hair); border-radius:var(--radius); box-shadow:var(--shadow);}
-
-/* ---------- QUICK ADD ---------- */
-.quickadd{padding:16px;}
-.quickadd-main{display:flex; gap:10px; align-items:stretch;}
-.cal-input{
-  flex:1; min-width:0; height:56px; padding:0 16px;
-  background:var(--paper); border:1px solid var(--hair); border-radius:var(--radius-sm);
-  font-family:var(--serif); font-size:24px; font-weight:500; letter-spacing:-.01em;
-  font-variant-numeric:tabular-nums;
-}
-.cal-input::placeholder{color:var(--ink-soft); font-weight:400; opacity:.6;}
-.cal-input:focus{outline:none; border-color:var(--accent);}
-.add-btn{
-  flex:0 0 auto; width:64px; border-radius:var(--radius-sm);
-  background:var(--accent); color:var(--paper);
-  font-size:30px; font-weight:300; line-height:1;
-  display:flex; align-items:center; justify-content:center;
-  transition:transform .08s ease, opacity .15s ease;
-}
-.add-btn:active{transform:scale(.94);}
-.add-btn:disabled{opacity:.4;}
-.note-input{
-  margin-top:10px; width:100%; height:var(--tap); padding:0 16px;
-  background:var(--paper); border:1px solid var(--hair); border-radius:var(--radius-sm);
-  font-size:15px;
-}
-.note-input::placeholder{color:var(--ink-soft); opacity:.7;}
-.note-input:focus{outline:none; border-color:var(--accent);}
-
-.chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
-.chip{
-  min-height:38px; padding:0 14px; border-radius:999px;
-  background:var(--accent-soft); color:var(--accent);
-  font-size:14px; font-weight:600; font-variant-numeric:tabular-nums;
-  transition:transform .08s ease;
-}
-.chip:active{transform:scale(.93);}
-
-/* ---------- AGGREGATE TILES ---------- */
-.tiles{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;}
-.tile{background:var(--card); border:1px solid var(--hair); border-radius:var(--radius-sm); padding:14px 12px; text-align:center;}
-.tile .v{font-family:var(--serif); font-weight:600; font-size:20px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; line-height:1.1;}
-.tile .k{font-size:10px; text-transform:uppercase; letter-spacing:.1em; color:var(--ink-soft); margin-top:5px;}
-.tile .v.is-over{color:var(--over);}
-.tile .v.is-under{color:var(--accent);}
-
-/* ---------- CHART ---------- */
-.chart-wrap{padding:16px 12px 8px;}
-.chart-wrap svg{display:block; width:100%; height:auto; overflow:visible;}
-.chart-line{fill:none; stroke:var(--accent); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round;}
-.chart-area{fill:var(--accent); opacity:.08;}
-.chart-goal{stroke:var(--over); stroke-width:1.5; stroke-dasharray:3 4; opacity:.6;}
-.chart-dot{fill:var(--card); stroke:var(--accent); stroke-width:2;}
-.chart-axis{fill:var(--ink-soft); font-size:10px; font-family:var(--sans);}
-.chart-empty{text-align:center; color:var(--ink-soft); padding:40px 0; font-size:14px;}
-
-/* ---------- HISTORY ---------- */
-.entry{
-  display:flex; align-items:center; gap:14px;
-  padding:14px 16px; border-bottom:1px solid var(--hair);
-}
-.entry:last-child{border-bottom:none;}
-.entry-cal{
-  flex:0 0 auto; font-family:var(--serif); font-weight:600; font-size:19px;
-  letter-spacing:-.02em; font-variant-numeric:tabular-nums; min-width:62px;
-}
-.entry-cal small{font-size:11px; font-weight:400; color:var(--ink-soft); letter-spacing:0;}
-.entry-body{flex:1; min-width:0;}
-.entry-note{font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-.entry-note.empty{color:var(--ink-soft); font-style:italic; opacity:.7;}
-.entry-time{font-size:12px; color:var(--ink-soft); margin-top:1px;}
-.entry-actions{flex:0 0 auto; display:flex; gap:4px;}
-.icon-btn{
-  width:var(--tap); height:var(--tap); border-radius:var(--radius-sm);
-  display:flex; align-items:center; justify-content:center;
-  color:var(--ink-soft); font-size:18px;
-  transition:background .15s ease, transform .08s ease;
-}
-.icon-btn:active{transform:scale(.9); background:var(--accent-soft);}
-.day-divider{
-  padding:18px 16px 6px; font-size:11px; text-transform:uppercase;
-  letter-spacing:.12em; color:var(--ink-soft); font-weight:600;
-}
-.day-divider span{float:right; font-weight:400; text-transform:none; letter-spacing:0; font-variant-numeric:tabular-nums;}
-.history-empty{text-align:center; color:var(--ink-soft); padding:48px 20px; font-size:15px;}
-.history-empty .big{font-family:var(--serif); font-size:20px; color:var(--ink); margin-bottom:6px;}
-
-.entry-edit{display:flex; gap:8px; padding:12px 16px; align-items:center; background:var(--accent-soft);}
-.entry-edit input{
-  height:var(--tap); padding:0 12px; border:1px solid var(--hair); border-radius:var(--radius-sm); background:var(--card);
-}
-.entry-edit .e-cal{width:90px; font-variant-numeric:tabular-nums; font-weight:600;}
-.entry-edit .e-note{flex:1; min-width:0;}
-.entry-edit button{height:var(--tap); padding:0 14px; border-radius:var(--radius-sm); font-weight:600;}
-.entry-edit .save{background:var(--accent); color:var(--paper);}
-.entry-edit .cancel{background:var(--card); color:var(--ink-soft); border:1px solid var(--hair);}
-
-/* ---------- SETTINGS / DATA ---------- */
-.goal-row{display:flex; align-items:center; gap:12px; padding:16px;}
-.goal-row label{flex:1; font-size:15px;}
-.goal-row label small{display:block; color:var(--ink-soft); font-size:12px;}
-.goal-input{
-  width:120px; height:var(--tap); padding:0 14px; text-align:right;
-  background:var(--paper); border:1px solid var(--hair); border-radius:var(--radius-sm);
-  font-family:var(--serif); font-weight:600; font-size:19px; font-variant-numeric:tabular-nums;
-}
-.goal-input:focus{outline:none; border-color:var(--accent);}
-.data-btns{display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:16px; padding-top:0;}
-.data-btn{
-  min-height:var(--tap); border-radius:var(--radius-sm); padding:0 14px;
-  border:1px solid var(--hair); background:var(--paper); color:var(--ink);
-  font-size:14px; font-weight:600; transition:transform .08s ease;
-}
-.data-btn:active{transform:scale(.97);}
-.data-btn.danger{color:var(--over); border-color:var(--over-soft); grid-column:1 / -1;}
-
-/* ---------- TOAST ---------- */
-.toast{
-  position:fixed; left:50%; bottom:calc(28px + env(safe-area-inset-bottom));
-  transform:translateX(-50%) translateY(20px);
-  background:var(--ink); color:var(--paper);
-  padding:12px 20px; border-radius:999px; font-size:14px; font-weight:500;
-  opacity:0; pointer-events:none; transition:opacity .2s ease, transform .2s ease; z-index:100;
-  box-shadow:0 8px 30px rgba(0,0,0,.2);
-}
-.toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
-
-footer{text-align:center; color:var(--ink-soft); font-size:12px; padding:8px 0 24px;}
-
-@media (prefers-reduced-motion: reduce){
-  *{transition:none !important;}
-}
+  form { display: none; gap: 10px; }
+  form.open { display: flex; width: 100%; }
+  input {
+    flex: 1; min-width: 0; background: #000; color: #fff;
+    border: 1px solid #fff; border-radius: 8px; padding: 12px; font: inherit; font-size: 20px;
+    -moz-appearance: textfield;
+  }
+  input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input:focus { outline: none; border-width: 2px; padding: 11px; }
+  .btn {
+    background: #fff; color: #000; border: 1px solid #fff; border-radius: 8px;
+    font: inherit; font-weight: 700; font-size: 18px; padding: 12px 18px; cursor: pointer;
+  }
+  .btn.ghost { background: #000; color: #fff; }
+  #add.hidden { display: none; }
 </style>
 </head>
 <body>
-
-<!-- ============ STICKY TOP BAR ============ -->
-<header class="topbar">
-  <div class="topbar-row">
-    <div class="ring" id="ring">
-      <svg width="84" height="84" viewBox="0 0 84 84">
-        <circle class="ring-track" cx="42" cy="42" r="36" fill="none" stroke-width="7"/>
-        <circle class="ring-fill" id="ringFill" cx="42" cy="42" r="36" fill="none" stroke-width="7"
-                stroke-dasharray="226.19" stroke-dashoffset="226.19"/>
-      </svg>
-      <div class="ring-center">
-        <div class="num" id="ringPct">0%</div>
-        <div class="lbl">used</div>
-      </div>
-    </div>
-    <div class="topbar-stat" id="topStat">
-      <div class="eyebrow">Today</div>
-      <div class="big" id="todayTotal">0</div>
-      <div class="sub" id="remainingText">— left of <b>2000</b></div>
-    </div>
-    <button class="theme-btn" id="themeToggle" aria-label="Switch to dark mode">☀️</button>
-  </div>
-</header>
-
 <main>
-  <!-- ============ QUICK ADD ============ -->
-  <section>
-    <div class="card quickadd">
-      <div class="quickadd-main">
-        <input class="cal-input" id="calInput" type="text" inputmode="numeric"
-               pattern="[0-9]*" placeholder="0" aria-label="Calories" autocomplete="off">
-        <button class="add-btn" id="addBtn" aria-label="Log entry" disabled>+</button>
-      </div>
-      <input class="note-input" id="noteInput" type="text" placeholder="Note (optional)"
-             aria-label="Note" autocomplete="off" maxlength="60">
-      <div class="chips" id="chips"></div>
-    </div>
-  </section>
+  <div id="date"></div>
+  <div id="left"></div>
+  <div class="label" id="leftLabel">kcal left today</div>
+  <div id="budget"></div>
 
-  <!-- ============ AGGREGATES ============ -->
-  <section>
-    <div class="tiles">
-      <div class="tile"><div class="v" id="aggToday">0</div><div class="k">Today</div></div>
-      <div class="tile"><div class="v" id="agg7">—</div><div class="k" id="agg7Lbl">7 days</div></div>
-      <div class="tile"><div class="v" id="aggAll">—</div><div class="k" id="aggAllLbl">All time</div></div>
-    </div>
-  </section>
+  <div class="spacer"></div>
 
-  <!-- ============ CHART ============ -->
-  <section>
-    <div class="section-head">
-      <h2>Daily totals</h2>
-      <span class="meta" id="chartRange">last 14 days</span>
-    </div>
-    <div class="card chart-wrap" id="chartWrap"></div>
-  </section>
+  <div class="controls">
+  <form id="form" autocomplete="off">
+    <input id="amount" type="number" step="1" min="1" pattern="[0-9]*" inputmode="numeric" placeholder="0" aria-label="Calories eaten">
+    <button class="btn" type="submit">Add</button>
+    <button class="btn ghost" type="button" id="cancel" aria-label="Cancel">×</button>
+  </form>
+  <button class="btn" id="add" type="button">+ Add calories</button>
+  </div>
 
-  <!-- ============ HISTORY ============ -->
-  <section>
-    <div class="section-head">
-      <h2>History</h2>
-      <span class="meta" id="entryCount"></span>
-    </div>
-    <div class="card" id="history"></div>
-  </section>
-
-  <!-- ============ GOAL + DATA ============ -->
-  <section>
-    <div class="section-head"><h2>Settings</h2></div>
-    <div class="card">
-      <div class="goal-row">
-        <label>Daily target<small>Calories per day</small></label>
-        <input class="goal-input" id="goalInput" type="text" inputmode="numeric"
-               pattern="[0-9]*" aria-label="Daily target">
-      </div>
-      <div class="data-btns">
-        <button class="data-btn" id="exportBtn">Export JSON</button>
-        <button class="data-btn" id="importBtn">Import JSON</button>
-        <button class="data-btn danger" id="clearBtn">Clear all data</button>
-      </div>
-    </div>
-  </section>
-
-  <footer>Stored on this device only.</footer>
+  <div class="bottom"><ul id="entries"></ul></div>
 </main>
 
-<input type="file" id="fileInput" accept="application/json,.json" style="display:none">
-<div class="toast" id="toast"></div>
-
 <script>
-"use strict";
+  const LIMIT = 2000;
+  const SPREAD = 30; // days an overage is paid back over
+  const KEY = "calorieTrackerData"; // same key as the old app, so old entries stay
 
-/* ================================================================
-   THEME MANAGEMENT
-   Reads saved preference from localStorage; falls back to the OS
-   prefers-color-scheme value. Sets data-theme on <html> so the CSS
-   selectors [data-theme="dark"] and html:not([data-theme="light"])
-   do the right thing without JavaScript for the initial paint.
-   ================================================================ */
-(function initTheme(){
-  const saved = localStorage.getItem("theme");
-  const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const effective = saved || (systemDark ? "dark" : "light");
-  document.documentElement.setAttribute("data-theme", effective);
-})();
-
-function syncThemeButton(){
-  const theme = document.documentElement.getAttribute("data-theme");
-  const btn = document.getElementById("themeToggle");
-  if(!btn) return;
-  if(theme === "dark"){
-    btn.textContent = "☀️"; // sun — click to go light
-    btn.setAttribute("aria-label", "Switch to light mode");
-  } else {
-    btn.textContent = "🌙"; // crescent moon — click to go dark
-    btn.setAttribute("aria-label", "Switch to dark mode");
-  }
-}
-
-/* ================================================================
-   STORAGE LOGIC
-   ================================================================ */
-const STORAGE_KEY = "calorieTrackerData";
-
-const defaultState = () => ({goal:2000, entries:[]});
-
-function load(){
-  try{
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if(!raw) return defaultState();
-    const parsed = JSON.parse(raw);
-    return {
-      goal: Number(parsed.goal) > 0 ? Number(parsed.goal) : 2000,
-      entries: Array.isArray(parsed.entries) ? parsed.entries : []
-    };
-  }catch(e){ return defaultState(); }
-}
-
-function save(){
-  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch(e){ toast("Couldn't save — storage may be full"); }
-}
-
-let state = load();
-
-/* ================================================================
-   HELPERS
-   ================================================================ */
-const $ = id => document.getElementById(id);
-const fmt = n => Math.round(n).toLocaleString("en-US");
-
-function localDayKey(iso){
-  const d = new Date(iso);
-  const y = d.getFullYear();
-  const m = String(d.getMonth()+1).padStart(2,"0");
-  const day = String(d.getDate()).padStart(2,"0");
-  return `${y}-${m}-${day}`;
-}
-const todayKey = () => localDayKey(new Date().toISOString());
-
-function friendlyTime(iso){
-  return new Date(iso).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
-}
-function friendlyDay(key){
-  if(key === todayKey()) return "Today";
-  const d = new Date(); d.setDate(d.getDate()-1);
-  if(key === localDayKey(d.toISOString())) return "Yesterday";
-  return new Date(key+"T00:00:00").toLocaleDateString("en-US",
-    {weekday:"short", month:"short", day:"numeric"});
-}
-
-/* ================================================================
-   STATE UPDATES
-   ================================================================ */
-function addEntry(calories, note){
-  state.entries.push({
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
-    calories: Math.round(calories),
-    note: (note||"").trim(),
-    ts: new Date().toISOString()
-  });
-  save(); renderAll(); haptic();
-}
-
-function updateEntry(id, calories, note){
-  const e = state.entries.find(x => x.id === id);
-  if(!e) return;
-  e.calories = Math.round(calories);
-  e.note = (note||"").trim();
-  save(); renderAll();
-}
-
-function deleteEntry(id){
-  state.entries = state.entries.filter(x => x.id !== id);
-  save(); renderAll(); haptic();
-}
-
-function setGoal(g){
-  state.goal = Math.max(1, Math.round(g));
-  save(); renderAll();
-}
-
-/* ================================================================
-   AGGREGATIONS
-   ================================================================ */
-function sumForDay(key){
-  return state.entries
-    .filter(e => localDayKey(e.ts) === key)
-    .reduce((s,e)=> s + e.calories, 0);
-}
-function last7Total(){
-  const cutoff = new Date(); cutoff.setHours(0,0,0,0); cutoff.setDate(cutoff.getDate()-6);
-  return state.entries
-    .filter(e => new Date(e.ts) >= cutoff)
-    .reduce((s,e)=> s + e.calories, 0);
-}
-function allTimeTotal(){
-  return state.entries.reduce((s,e)=> s + e.calories, 0);
-}
-
-/* Delta: positive = over target (shown in over/red), negative = under (shown in accent/green) */
-function last7Delta(){
-  return last7Total() - (state.goal * 7);
-}
-function allTimeDelta(){
-  const trackedDays = new Set(state.entries.map(e => localDayKey(e.ts))).size;
-  return allTimeTotal() - (state.goal * trackedDays);
-}
-
-function dailyTotals(n){
-  const map = {};
-  state.entries.forEach(e=>{
-    const k = localDayKey(e.ts);
-    map[k] = (map[k]||0) + e.calories;
-  });
-  const out = [];
-  for(let i=n-1; i>=0; i--){
-    const d = new Date(); d.setDate(d.getDate()-i);
-    const k = localDayKey(d.toISOString());
-    out.push({ key:k, total: map[k]||0, date:d });
-  }
-  return out;
-}
-
-/* ================================================================
-   RENDER
-   ================================================================ */
-const RING_CIRC = 2 * Math.PI * 36;
-
-function renderTopBar(){
-  const total = sumForDay(todayKey());
-  const goal = state.goal;
-  const pct = goal > 0 ? total/goal : 0;
-  const over = total > goal;
-
-  $("todayTotal").textContent = fmt(total);
-
-  const stat = $("topStat");
-  if(over){
-    stat.classList.add("is-over");
-    $("remainingText").innerHTML = `<b>${fmt(total-goal)}</b> over your ${fmt(goal)} target`;
-  }else{
-    stat.classList.remove("is-over");
-    $("remainingText").innerHTML = `<b>${fmt(goal-total)}</b> left of ${fmt(goal)}`;
-  }
-
-  const fillPct = Math.min(pct, 1);
-  $("ringFill").style.strokeDashoffset = RING_CIRC * (1 - fillPct);
-  $("ring").classList.toggle("over", over);
-  $("ringPct").textContent = Math.round(pct*100) + "%";
-}
-
-function renderAggregates(){
-  $("aggToday").textContent = fmt(sumForDay(todayKey()));
-  $("aggToday").className = "v";
-
-  if(!state.entries.length){
-    $("agg7").textContent = "—";
-    $("agg7").className = "v";
-    $("agg7Lbl").textContent = "7 days";
-    $("aggAll").textContent = "—";
-    $("aggAll").className = "v";
-    $("aggAllLbl").textContent = "All time";
-    return;
-  }
-
-  // 7-day delta
-  const d7 = last7Delta();
-  $("agg7").textContent = (d7 >= 0 ? "+" : "−") + fmt(Math.abs(d7));
-  $("agg7").className = "v" + (d7 > 0 ? " is-over" : d7 < 0 ? " is-under" : "");
-  $("agg7Lbl").textContent = d7 > 0 ? "over 7-day" : d7 < 0 ? "under 7-day" : "on target";
-
-  // All-time delta (vs goal × tracked days)
-  const dAll = allTimeDelta();
-  $("aggAll").textContent = (dAll >= 0 ? "+" : "−") + fmt(Math.abs(dAll));
-  $("aggAll").className = "v" + (dAll > 0 ? " is-over" : dAll < 0 ? " is-under" : "");
-  $("aggAllLbl").textContent = dAll > 0 ? "over target" : dAll < 0 ? "under target" : "on target";
-}
-
-function renderChart(){
-  const wrap = $("chartWrap");
-  const days = dailyTotals(14);
-  $("chartRange").textContent = "last 14 days";
-
-  const hasData = days.some(d => d.total > 0);
-  if(!hasData){
-    wrap.innerHTML = '<div class="chart-empty">No entries yet — your daily totals will appear here.</div>';
-    return;
-  }
-
-  const W = 320, H = 150, padL = 8, padR = 8, padT = 12, padB = 22;
-  const innerW = W - padL - padR, innerH = H - padT - padB;
-
-  const max = Math.max(state.goal, ...days.map(d=>d.total)) * 1.12;
-  const x = i => padL + (days.length === 1 ? innerW/2 : (i/(days.length-1))*innerW);
-  const y = v => padT + innerH - (v/max)*innerH;
-
-  let line = "", area = "";
-  days.forEach((d,i)=>{
-    const px = x(i).toFixed(1), py = y(d.total).toFixed(1);
-    line += (i===0?"M":"L") + px + " " + py + " ";
-    area += (i===0? "M"+px+" "+(padT+innerH)+" L"+px+" "+py : " L"+px+" "+py);
-  });
-  area += ` L${x(days.length-1).toFixed(1)} ${padT+innerH} Z`;
-
-  const goalY = y(state.goal).toFixed(1);
-
-  let dots = "", labels = "";
-  const labelEvery = Math.ceil(days.length/4);
-  days.forEach((d,i)=>{
-    if(d.total>0){
-      dots += `<circle class="chart-dot" cx="${x(i).toFixed(1)}" cy="${y(d.total).toFixed(1)}" r="3"/>`;
-    }
-    if(i % labelEvery === 0 || i === days.length-1){
-      const lbl = d.date.toLocaleDateString("en-US",{month:"numeric",day:"numeric"});
-      labels += `<text class="chart-axis" x="${x(i).toFixed(1)}" y="${H-6}" text-anchor="middle">${lbl}</text>`;
-    }
-  });
-
-  wrap.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Daily calorie totals, last 14 days">
-      <path class="chart-area" d="${area}"/>
-      <line class="chart-goal" x1="${padL}" y1="${goalY}" x2="${W-padR}" y2="${goalY}"/>
-      <path class="chart-line" d="${line}"/>
-      ${dots}
-      ${labels}
-    </svg>`;
-}
-
-let chartTimer = null;
-function renderChartDebounced(){
-  clearTimeout(chartTimer);
-  chartTimer = setTimeout(renderChart, 120);
-}
-
-function renderHistory(){
-  const host = $("history");
-  $("entryCount").textContent = state.entries.length
-    ? state.entries.length + (state.entries.length===1?" entry":" entries") : "";
-
-  if(!state.entries.length){
-    host.innerHTML = '<div class="history-empty"><div class="big">Nothing logged yet</div>'
-      + 'Add your first entry above to get started.</div>';
-    return;
-  }
-
-  const sorted = [...state.entries].sort((a,b)=> new Date(b.ts) - new Date(a.ts));
-  let html = "", lastDay = null;
-  sorted.forEach(e=>{
-    const key = localDayKey(e.ts);
-    if(key !== lastDay){
-      lastDay = key;
-      html += `<div class="day-divider">${friendlyDay(key)}<span>${fmt(sumForDay(key))} cal</span></div>`;
-    }
-    const noteHtml = e.note
-      ? `<div class="entry-note">${escapeHtml(e.note)}</div>`
-      : `<div class="entry-note empty">No note</div>`;
-    html += `
-      <div class="entry" data-id="${e.id}">
-        <div class="entry-cal">${fmt(e.calories)}<small> cal</small></div>
-        <div class="entry-body">
-          ${noteHtml}
-          <div class="entry-time">${friendlyTime(e.ts)}</div>
-        </div>
-        <div class="entry-actions">
-          <button class="icon-btn" data-act="edit" aria-label="Edit">&#9998;</button>
-          <button class="icon-btn" data-act="del" aria-label="Delete">&#10005;</button>
-        </div>
-      </div>`;
-  });
-  host.innerHTML = html;
-}
-
-function renderGoalField(){
-  const f = $("goalInput");
-  if(document.activeElement !== f) f.value = state.goal;
-}
-
-function renderAll(){
-  renderTopBar();
-  renderAggregates();
-  renderHistory();
-  renderGoalField();
-  renderChartDebounced();
-}
-
-/* ================================================================
-   INLINE EDITING
-   ================================================================ */
-function openEdit(id){
-  const e = state.entries.find(x => x.id === id);
-  const row = document.querySelector(`.entry[data-id="${id}"]`);
-  if(!e || !row) return;
-  const edit = document.createElement("div");
-  edit.className = "entry-edit";
-  edit.innerHTML = `
-    <input class="e-cal" type="text" inputmode="numeric" pattern="[0-9]*" value="${e.calories}" aria-label="Calories">
-    <input class="e-note" type="text" value="${escapeAttr(e.note)}" placeholder="Note" maxlength="60" aria-label="Note">
-    <button class="save">Save</button>
-    <button class="cancel">Cancel</button>`;
-  row.replaceWith(edit);
-  const calF = edit.querySelector(".e-cal");
-  calF.focus(); calF.select();
-  edit.querySelector(".save").onclick = ()=>{
-    const v = parseInt(calF.value,10);
-    if(!Number.isFinite(v) || v<0){ toast("Enter a valid number"); return; }
-    updateEntry(id, v, edit.querySelector(".e-note").value);
+  // data shape (from the old app): { goal, entries: [{ id, calories, note, ts }] }
+  const load = () => {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY)) || {};
+      return { ...d, entries: Array.isArray(d.entries) ? d.entries : [] };
+    } catch { return { entries: [] }; }
   };
-  edit.querySelector(".cancel").onclick = renderHistory;
-}
+  const save = d => localStorage.setItem(KEY, JSON.stringify(d));
 
-/* ================================================================
-   UTILITIES
-   ================================================================ */
-function escapeHtml(s){
-  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-function escapeAttr(s){ return escapeHtml(s); }
+  const pad = n => String(n).padStart(2, "0");
+  const keyOf = dt => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+  const kcal = n => Math.round(n).toLocaleString("en-GB");
 
-function haptic(){ try{ if(navigator.vibrate) navigator.vibrate(8); }catch(e){} }
-
-let toastTimer = null;
-function toast(msg){
-  const t = $("toast");
-  t.textContent = msg;
-  t.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(()=> t.classList.remove("show"), 1800);
-}
-
-/* ================================================================
-   INPUT / EVENT WIRING
-   ================================================================ */
-
-// ----- Theme toggle -----
-syncThemeButton();
-$("themeToggle").addEventListener("click", ()=>{
-  const current = document.documentElement.getAttribute("data-theme");
-  const next = current === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
-  localStorage.setItem("theme", next);
-  syncThemeButton();
-});
-
-// ----- Quick add -----
-const calInput = $("calInput");
-const noteInput = $("noteInput");
-const addBtn = $("addBtn");
-
-function refreshAddBtn(){
-  const v = parseInt(calInput.value,10);
-  addBtn.disabled = !(Number.isFinite(v) && v>0);
-}
-function commitAdd(){
-  const v = parseInt(calInput.value,10);
-  if(!Number.isFinite(v) || v<=0) return;
-  addEntry(v, noteInput.value);
-  calInput.value = "";
-  noteInput.value = "";
-  refreshAddBtn();
-  calInput.focus();
-  toast("Logged " + fmt(v) + " cal");
-}
-calInput.addEventListener("input", refreshAddBtn);
-addBtn.addEventListener("click", commitAdd);
-calInput.addEventListener("keydown", e=>{ if(e.key==="Enter") commitAdd(); });
-noteInput.addEventListener("keydown", e=>{ if(e.key==="Enter") commitAdd(); });
-
-// ----- Preset chips -----
-const PRESETS = [100, 250, 400, 600];
-$("chips").innerHTML = PRESETS.map(p=>`<button class="chip" data-cal="${p}">+${p}</button>`).join("");
-$("chips").addEventListener("click", e=>{
-  const b = e.target.closest(".chip"); if(!b) return;
-  addEntry(parseInt(b.dataset.cal,10), noteInput.value);
-  noteInput.value = "";
-  toast("Logged " + b.dataset.cal + " cal");
-});
-
-// ----- History actions -----
-$("history").addEventListener("click", e=>{
-  const btn = e.target.closest("[data-act]"); if(!btn) return;
-  const id = btn.closest(".entry").dataset.id;
-  if(btn.dataset.act === "edit") openEdit(id);
-  if(btn.dataset.act === "del"){
-    if(confirm("Delete this entry?")) deleteEntry(id);
+  function totalsByDay(entries) {
+    const t = {};
+    for (const e of entries) {
+      const k = keyOf(new Date(e.ts));
+      t[k] = (t[k] || 0) + (Number(e.calories) || 0);
+    }
+    return t;
   }
-});
 
-// ----- Goal -----
-const goalInput = $("goalInput");
-goalInput.addEventListener("input", ()=>{
-  const v = parseInt(goalInput.value,10);
-  if(Number.isFinite(v) && v>0) setGoal(v);
-});
-goalInput.addEventListener("blur", renderGoalField);
+  // Today's limit.
+  // Every day starts at 2000. Going over the day's limit by X takes
+  // X / 30 off each of the next 30 days. Eating under does not carry.
+  function todayLimit(entries, now) {
+    const totals = totalsByDay(entries);
+    const days = Object.keys(totals).sort();
+    const todayKey = keyOf(now);
+    if (!days.length || days[0] >= todayKey) return LIMIT;
 
-// ----- Data: export -----
-$("exportBtn").addEventListener("click", ()=>{
-  const blob = new Blob([JSON.stringify(state,null,2)], {type:"application/json"});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "calorie-data-" + todayKey() + ".json";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(()=> URL.revokeObjectURL(url), 1000);
-  toast("Exported");
-});
+    const cut = {}; // dayKey -> calories taken off that day
+    const d = new Date(days[0] + "T12:00:00");
+    while (keyOf(d) < todayKey) {
+      const k = keyOf(d);
+      const limit = LIMIT - (cut[k] || 0);
+      const over = Math.max(0, (totals[k] || 0) - limit);
+      if (over > 0) {
+        const n = new Date(d);
+        for (let i = 1; i <= SPREAD; i++) {
+          n.setDate(n.getDate() + 1);
+          const nk = keyOf(n);
+          cut[nk] = (cut[nk] || 0) + over / SPREAD;
+        }
+      }
+      delete cut[k];
+      d.setDate(d.getDate() + 1);
+    }
+    return LIMIT - (cut[todayKey] || 0);
+  }
 
-// ----- Data: import -----
-$("importBtn").addEventListener("click", ()=> $("fileInput").click());
-$("fileInput").addEventListener("change", e=>{
-  const file = e.target.files[0]; if(!file) return;
-  const reader = new FileReader();
-  reader.onload = ()=>{
-    try{
-      const data = JSON.parse(reader.result);
-      if(!data || !Array.isArray(data.entries)) throw new Error("bad shape");
-      state = {
-        goal: Number(data.goal) > 0 ? Math.round(Number(data.goal)) : 2000,
-        entries: data.entries
-          .filter(x => x && Number.isFinite(Number(x.calories)) && x.ts)
-          .map(x => ({
-            id: x.id || (Date.now().toString(36)+Math.random().toString(36).slice(2,6)),
-            calories: Math.round(Number(x.calories)),
-            note: typeof x.note==="string" ? x.note : "",
-            ts: new Date(x.ts).toISOString()
-          }))
+  const els = {
+    date: document.getElementById("date"),
+    left: document.getElementById("left"),
+    leftLabel: document.getElementById("leftLabel"),
+    budget: document.getElementById("budget"),
+    entries: document.getElementById("entries"),
+    form: document.getElementById("form"),
+    amount: document.getElementById("amount"),
+    add: document.getElementById("add"),
+    cancel: document.getElementById("cancel"),
+  };
+
+  function render() {
+    const now = new Date();
+    const data = load();
+    const todayKey = keyOf(now);
+    const today = data.entries.filter(e => keyOf(new Date(e.ts)) === todayKey);
+    const limit = Math.round(todayLimit(data.entries, now));
+    const left = limit - today.reduce((s, e) => s + (Number(e.calories) || 0), 0);
+
+    els.date.textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+    els.left.textContent = kcal(Math.abs(left));
+    els.left.classList.toggle("over", left < 0);
+    els.leftLabel.textContent = left < 0 ? "kcal over today" : "kcal left today";
+    els.budget.textContent = limit < LIMIT ? `today's limit ${kcal(limit)}` : "";
+
+    els.entries.innerHTML = "";
+    today.forEach(entry => {
+      const label = `${kcal(entry.calories)} kcal`;
+      const remove = () => {
+        const d = load();
+        d.entries = d.entries.filter(x => x.id !== entry.id);
+        save(d);
+        render();
       };
-      save();
-      renderAll();
-      toast("Imported " + state.entries.length + " entries");
-    }catch(err){
-      toast("Couldn't read that file");
-    }
-    $("fileInput").value = "";
+
+      const li = document.createElement("li");
+      const behind = document.createElement("div");
+      behind.className = "behind";
+      behind.textContent = "delete";
+      const row = document.createElement("div");
+      row.className = "row";
+      const span = document.createElement("span");
+      span.textContent = label;
+      const del = document.createElement("button");
+      del.textContent = "×";
+      del.setAttribute("aria-label", "Remove " + label);
+      del.onclick = () => { if (confirm(`Remove ${label}?`)) remove(); };
+      row.append(span, del);
+      li.append(behind, row);
+      addSwipe(row, remove);
+      els.entries.append(li);
+    });
+  }
+
+  // Swipe a row left past 25% of its width, or flick it left, to delete it.
+  let swiping = false;
+  function addSwipe(row, onDelete) {
+    let startX = 0, startY = 0, dx = 0, active = false, decided = false;
+    let lastX = 0, lastT = 0, speed = 0; // px per ms, negative = moving left
+    row.addEventListener("pointerdown", e => {
+      if (e.target.closest("button")) return;
+      startX = lastX = e.clientX; startY = e.clientY; dx = 0; speed = 0; lastT = e.timeStamp;
+      active = true; decided = false;
+      row.classList.remove("snap");
+    });
+    row.addEventListener("pointermove", e => {
+      if (!active) return;
+      const mx = e.clientX - startX, my = e.clientY - startY;
+      if (!decided) {
+        if (Math.abs(mx) < 5 && Math.abs(my) < 5) return;
+        decided = true;
+        if (Math.abs(my) > Math.abs(mx) * 1.5) { active = false; return; } // vertical scroll
+        swiping = true;
+        row.setPointerCapture(e.pointerId);
+      }
+      dx = Math.min(0, mx);
+      const dt = e.timeStamp - lastT;
+      if (dt > 0) speed = (e.clientX - lastX) / dt;
+      lastX = e.clientX; lastT = e.timeStamp;
+      row.style.transform = `translateX(${dx}px)`;
+    });
+    const end = () => {
+      if (!active) return;
+      active = false;
+      swiping = false;
+      row.classList.add("snap");
+      const flick = speed < -0.5 && -dx > 30;
+      if (-dx > row.offsetWidth * 0.25 || flick) {
+        row.style.transform = "translateX(-100%)";
+        setTimeout(onDelete, 200);
+      } else {
+        row.style.transform = "";
+      }
+    };
+    row.addEventListener("pointerup", end);
+    row.addEventListener("pointercancel", end);
+  }
+
+  function openForm() {
+    els.add.classList.add("hidden");
+    els.form.classList.add("open");
+    els.amount.value = "";
+    els.amount.focus();
+  }
+  function closeForm() {
+    els.form.classList.remove("open");
+    els.add.classList.remove("hidden");
+    els.amount.blur();
+  }
+
+  els.add.onclick = openForm;
+  els.cancel.onclick = closeForm;
+  els.form.onsubmit = e => {
+    e.preventDefault();
+    const cals = Math.round(parseFloat(els.amount.value));
+    if (!cals || cals <= 0) { els.amount.focus(); return; }
+    const d = load();
+    d.entries.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      calories: cals,
+      note: "",
+      ts: new Date().toISOString(),
+    });
+    save(d);
+    closeForm();
+    render();
   };
-  reader.readAsText(file);
-});
 
-// ----- Data: clear -----
-$("clearBtn").addEventListener("click", ()=>{
-  if(!confirm("Delete ALL entries and reset your target? This can't be undone.")) return;
-  state = defaultState();
-  save();
-  renderAll();
-  toast("All data cleared");
-});
-
-// ----- Initial paint -----
-renderAll();
-renderChart();
+  // Refresh when the app comes back into view or the day rolls over.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+  setInterval(() => { if (!swiping) render(); }, 60 * 1000);
+  render();
 </script>
 </body>
 </html>
