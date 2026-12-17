@@ -29,7 +29,6 @@
   #left { font-size: 64px; font-weight: 700; margin-top: 40px; line-height: 1; }
   #left.over { text-decoration: underline; text-underline-offset: 8px; }
   .label { font-size: 16px; margin-top: 10px; color: #bbb; }
-  #budget { font-size: 14px; margin-top: 4px; color: #777; }
 
   #entries { list-style: none; }
   .bottom { flex: 1; min-height: 0; overflow-y: auto; }
@@ -76,7 +75,6 @@
   <div id="date"></div>
   <div id="left"></div>
   <div class="label" id="leftLabel">kcal left today</div>
-  <div id="budget"></div>
 
   <div class="spacer"></div>
 
@@ -152,7 +150,6 @@
     date: document.getElementById("date"),
     left: document.getElementById("left"),
     leftLabel: document.getElementById("leftLabel"),
-    budget: document.getElementById("budget"),
     entries: document.getElementById("entries"),
     form: document.getElementById("form"),
     amount: document.getElementById("amount"),
@@ -172,7 +169,6 @@
     els.left.textContent = kcal(Math.abs(left));
     els.left.classList.toggle("over", left < 0);
     els.leftLabel.textContent = left < 0 ? "kcal over today" : "kcal left today";
-    els.budget.textContent = limit < LIMIT ? `today's limit ${kcal(limit)}` : "";
 
     els.entries.innerHTML = "";
     today.forEach(entry => {
